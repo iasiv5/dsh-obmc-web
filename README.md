@@ -90,6 +90,19 @@ dsh plugin --profile web add link:/path/to/dsh-obmc-web
    隧道验证通过后报告；若配置的 relay 端口被其他程序占用，会自动顺延到
    空闲端口并提示。之后升级配置也用同一个按钮。
 
+生成的单元带**指数退避**（`RestartSec=5`、`RestartSteps=6`、`RestartMaxDelaySec=300`）：
+跳板隧道中断时自动重试按 5s→10s→20s→39s→77s→152s→300s 递增，约 10 分钟后稳定在
+5 分钟一次（实测 systemd 255：固定 5 秒重试曾让两个 relay 每小时各写约 3,300 行
+日志）。要点：
+
+- 退避只约束**自动**重试；任何手动 start/restart（面板的「安装并启动 relay
+  服务」「探测 BMC IP」）都**立即**发起一次连接尝试——隧道已恢复时点一下即可
+  重连，不必等退避走完。
+- 持久单元的退避计数**不会**因手动 restart 或成功运行而重置（实测 systemd 255；
+  systemd-run 临时单元才会重置）；计数归零（例如停止后再启动）后，下一次自动
+  重试才回到 5 秒。
+- systemd < 254 会忽略 `RestartSteps=`/`RestartMaxDelaySec=`，退回固定 5 秒。
+
 **保存配置**单独说明：表单立即写入 env 文件并生效；若 BMC 地址或 relay
 端口发生变化且 relay 正在运行，会自动重启 relay 并验证隧道，结果随保存
 响应返回（首次保存、只改跳板机等不影响隧道的编辑不会重启 relay）。

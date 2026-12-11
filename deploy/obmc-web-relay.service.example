@@ -16,7 +16,12 @@ Environment=BMC_TARGET=192.0.2.10:443
 EnvironmentFile=-%h/.config/systemd/user/obmc-relay.env
 ExecStart=/usr/bin/ssh -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -o ServerAliveCountMax=3 -o BatchMode=yes -N -L 127.0.0.1:18443:${BMC_TARGET} -p 22 user@jump.example.net
 Restart=always
+# Exponential back-off while the tunnel is down: 5s -> 10s -> 20s -> 39s ->
+# 77s -> 152s -> 300s, then every 300s (systemd >= 254; older systemd
+# ignores RestartSteps=/RestartMaxDelaySec= and keeps the flat 5s).
 RestartSec=5
+RestartSteps=6
+RestartMaxDelaySec=300
 
 [Install]
 WantedBy=default.target
